@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Visszaszámláló</title>
+  <style>
+    /* Alap oldalstílus */
+    html,body{height:100%;margin:0;padding:0;font-family: system-ui, -apple-system, Segoe UI, Roboto, Inter, Arial, sans-serif;}
+    body{color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;
+      /* Fallback háttér, ha a kép nem tölt be */
+      background: radial-gradient(1200px 800px at 80% 20%, rgba(56,189,248,.15), transparent 60%),
+                  radial-gradient(900px 700px at 10% 80%, rgba(139,92,246,.10), transparent 60%),
+                  linear-gradient(180deg, #0f172a, #111827);
+    }
+
+    /* Teljes képernyős háttér kép – objektum illesztéssel (nem lesz mobilon "furcsa" a fixed BG) */
+    #bgImg{position:fixed; inset:0; width:100%; height:100%; z-index:-1; object-fit:contain; object-position:center; filter:brightness(.85);} /* CONTAIN a default */
+
+    .wrap{ text-align:center; padding:2rem; background:rgba(0,0,0,0.5); border-radius:1rem; box-shadow:0 10px 30px rgba(0,0,0,.35);}    
+    h1{ font-weight:700; margin:0 0 .5rem; }
+    .subtitle{ margin:.25rem 0 1.5rem; }
+
+    .grid{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:1rem; }
+    .cell{ background:rgba(255,255,255,.1); border-radius:.75rem; padding:1rem; }
+    .value{ font-size:3rem; font-weight:800; line-height:1; }
+    .label{ text-transform:uppercase; font-size:.8rem; opacity:.85; }
+
+    .now{ font-size:5rem; font-weight:900; color:#ff0; text-shadow:0 2px 12px rgba(0,0,0,.7); display:none; }
+
+    /* Kisebb kijelzőkön 2 oszlop */
+    @media (max-width: 520px){ .grid{ grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  </style>
+</head>
+<body>
+  <!-- Teljes képernyős háttér <img> – nem vág, ha CONTAIN van beállítva -->
+  <img id="bgImg" alt="Háttér" aria-hidden="true" />
+  <main class="wrap">
+    <h1>Pöröghet a REPO?</h1>
+    <p id="targetText" class="subtitle"></p>
+
+    <section id="counter" class="grid">
+      <div class="cell"><div id="d" class="value">0</div><div class="label">Nap</div></div>
+      <div class="cell"><div id="h" class="value">0</div><div class="label">Óra</div></div>
+      <div class="cell"><div id="m" class="value">0</div><div class="label">Perc</div></div>
+      <div class="cell"><div id="s" class="value">0</div><div class="label">Másodperc</div></div>
+    </section>
+
+    <div id="now" class="now">MOST</div>
+  </main>
+
+  <script>
+    const DEFAULT_TARGET_ISO = '2025-11-07T18:00:00+01:00'; // Magyar időzóna (CET)
+
+    // --- Háttér beállítás <img>-gel, hogy ne vágjon (object-fit) ---
+    // URL paraméterek:
+    //   ?bg=FILENAME_OR_URL     -> a kép forrása
+    //   ?fit=contain|cover      -> illesztés módja (alap: contain = nem vág)
+    (function setBackground(){
+      const p = new URLSearchParams(location.search);
+      const bgParam = p.get('bg');
+      const fitParam = (p.get('fit')||'contain').toLowerCase();
+      const imgEl = document.getElementById('bgImg');
+
+      function applySrc(src){ imgEl.src = src; }
+      function applyFit(fit){ imgEl.style.objectFit = (fit === 'cover') ? 'cover' : 'contain'; }
+
+      function trySources(sources){
+        if (!sources.length) return; // marad a gradient
+        const src = sources[0];
+        const test = new Image();
+        test.onload = ()=>applySrc(src);
+        test.onerror = ()=>trySources(sources.slice(1));
+        test.src = src;
+      }
+
+      applyFit(fitParam);
+      if (bgParam){
+        trySources([bgParam]);
+      } else {
+        trySources(['bg.jpg','bg.png','background.jpg','background.png','ChatGPT Image 2025. nov. 7. 13_03_21.png']);
+      }
+    })();
+
+    function formatTargetHuman(d){
+      return d.toLocaleString('hu-HU', {year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', second:'2-digit'});
+    }
+
+    function pad(n){ return String(n).padStart(2,'0'); }
+
+    const target = new Date(DEFAULT_TARGET_ISO);
+    const el = {
+      d: document.getElementById('d'), h: document.getElementById('h'), m: document.getElementById('m'), s: document.getElementById('s'),
+      counter: document.getElementById('counter'), now: document.getElementById('now'), targetText: document.getElementById('targetText')
+    };
+
+    el.targetText.textContent = 'ha benne vagy, várunk a megbeszélésen!';
+
+    function tick(){
+      const now = new Date();
+      let diff = target - now;
+      if (diff <= 0){
+        el.counter.style.display = 'none';
+        el.now.style.display = 'block';
+        el.targetText.textContent = 'ha benne vagy, várunk a megbeszélésen!';
+        clearInterval(timer); return;
+      }
+      const totalSec = Math.floor(diff / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hours = Math.floor((totalSec % 86400) / 3600);
+      const minutes = Math.floor((totalSec % 3600) / 60);
+      const seconds = totalSec % 60;
+      el.d.textContent = days; el.h.textContent = pad(hours); el.m.textContent = pad(minutes); el.s.textContent = pad(seconds);
+    }
+
+    if (target - new Date() <= 0){
+      el.counter.style.display = 'none';
+      el.now.style.display = 'block';
+      el.targetText.textContent = 'ha benne vagy, várunk a megbeszélésen!';
+    } else {
+      tick(); var timer = setInterval(tick, 1000);
+    }
+  </script>
+</body>
+</html>
